@@ -41,28 +41,28 @@ public final class PolystringXmlNormalizeMain {
 
     private static final String LOCAL_ORIG = "orig";
     private static final String LOCAL_NORM = "norm";
-    private static final String OUT_PREFIX = "norm-";
+    private static final String OUT_FILENAME_PREFIX = "norm-";
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
-            System.err.println("Usage: java -jar polystring-xml-normalize.jar <input.xml|input.txt>");
-            System.err.println("Writes: <same-dir>/" + OUT_PREFIX + "<basename>");
+            System.err.println("Usage: java -jar polystring-xml-normalize.jar <source_filename>");
+            System.err.println("Writes: <same-dir>/" + OUT_FILENAME_PREFIX + "<source_filename>");
             System.exit(2);
         }
 
-        File in = new File(args[0]).getAbsoluteFile();
-        if (!in.isFile()) {
-            System.err.println("Not a file: " + in);
+        File sourceFile = new File(args[0]).getAbsoluteFile();
+        if (!sourceFile.isFile()) {
+            System.err.println("Not a file: " + sourceFile);
             System.exit(1);
         }
 
-        File out = new File(in.getParentFile(), OUT_PREFIX + in.getName());
+        File out = new File(sourceFile.getParentFile(), OUT_FILENAME_PREFIX + sourceFile.getName());
         PolyStringNormalizer normalizer = PassThroughPolyStringNormalizer.instance();
 
-        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-        dbf.setNamespaceAware(true);
-        DocumentBuilder db = dbf.newDocumentBuilder();
-        Document doc = db.parse(in);
+        DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance();
+        documentBuilderFactory.setNamespaceAware(true);
+        DocumentBuilder documentBuilder = documentBuilderFactory.newDocumentBuilder();
+        Document doc = documentBuilder.parse(sourceFile);
 
         int[] fixed = new int[] { 0 };
         Element root = doc.getDocumentElement();
@@ -71,7 +71,6 @@ public final class PolystringXmlNormalizeMain {
         }
 
         writeDocument(doc, out);
-
         System.out.println("Wrote " + out.getAbsolutePath() + " (PolyString pairs updated: " + fixed[0] + ")");
     }
 
@@ -80,9 +79,9 @@ public final class PolystringXmlNormalizeMain {
         Element norm = findDirectChildElementByLocalName(element, LOCAL_NORM);
         if (orig != null && norm != null) {
             String origText = orig.getTextContent();
-            PolyString ps = new PolyString(origText);
-            ps.recompute(normalizer);
-            norm.setTextContent(ps.getNorm());
+            PolyString polyString = new PolyString(origText);
+            polyString.recompute(normalizer);
+            norm.setTextContent(polyString.getNorm());
             fixed[0]++;
         }
 
@@ -96,35 +95,34 @@ public final class PolystringXmlNormalizeMain {
     }
 
     private static Element findDirectChildElementByLocalName(Element parent, String localName) {
-        NodeList nl = parent.getChildNodes();
-        for (int i = 0; i < nl.getLength(); i++) {
-            Node n = nl.item(i);
+        NodeList nodes = parent.getChildNodes();
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Node n = nodes.item(i);
             if (n.getNodeType() != Node.ELEMENT_NODE) {
                 continue;
             }
-            Element e = (Element) n;
-            if (localName.equals(e.getLocalName())) {
-                return e;
+            Element element = (Element) n;
+            if (localName.equals(element.getLocalName())) {
+                return element;
             }
         }
         return null;
     }
 
     private static void writeDocument(Document doc, File out) throws Exception {
-        TransformerFactory tf = TransformerFactory.newInstance();
-        Transformer t = tf.newTransformer();
-        t.setOutputProperty(OutputKeys.ENCODING, StandardCharsets.UTF_8.name());
-        t.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no");
-        t.setOutputProperty(OutputKeys.INDENT, "yes");
+        TransformerFactory transformerFactory = TransformerFactory.newInstance();
+        Transformer transformer = transformerFactory.newTransformer();
+        transformer.setOutputProperty(OutputKeys.ENCODING, StandardCharsets.UTF_8.name());
+        transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no");
+        transformer.setOutputProperty(OutputKeys.INDENT, "yes");
         try {
-            t.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "4");
+            transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "4");
         } catch (IllegalArgumentException ignored) {
-            // optional for non-Xalan transformers
         }
 
         try (FileOutputStream fos = new FileOutputStream(out);
-                Writer w = new OutputStreamWriter(fos, StandardCharsets.UTF_8)) {
-            t.transform(new DOMSource(doc), new StreamResult(w));
+                Writer writer = new OutputStreamWriter(fos, StandardCharsets.UTF_8)) {
+            transformer.transform(new DOMSource(doc), new StreamResult(writer));
         }
     }
 
